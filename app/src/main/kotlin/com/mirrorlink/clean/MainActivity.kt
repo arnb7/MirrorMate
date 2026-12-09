@@ -264,12 +264,11 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun Intent.usbAccessoryExtra(): UsbAccessory? {
-        return if (Build.VERSION.SDK_INT >= 33) {
-            getParcelableExtra(UsbManager.EXTRA_ACCESSORY, UsbAccessory::class.java)
-        } else {
-            @Suppress("DEPRECATION")
-            getParcelableExtra(UsbManager.EXTRA_ACCESSORY)
-        }
+        return androidx.core.content.IntentCompat.getParcelableExtra(
+            this,
+            UsbManager.EXTRA_ACCESSORY,
+            UsbAccessory::class.java,
+        )
     }
 
     private fun connectConfiguredTransport(settings: AppSettings) {

@@ -10,6 +10,8 @@ import android.media.AudioManager
 import android.media.AudioPlaybackCaptureConfiguration
 import android.media.AudioRecord
 import android.media.projection.MediaProjection
+import android.os.Build
+import androidx.annotation.RequiresApi
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -58,6 +60,10 @@ class AudioCapturePipeline(
                 return
             }
             AudioRouteMode.AOA_INTERNAL -> {
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+                    onStatusChanged(AudioCaptureStatus.DISABLED)
+                    return
+                }
                 val granted = ContextCompat.checkSelfPermission(
                     context,
                     Manifest.permission.RECORD_AUDIO,
@@ -69,29 +75,18 @@ class AudioCapturePipeline(
             }
         }
 
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            onStatusChanged(AudioCaptureStatus.DISABLED)
+            return
+        }
+
         val sampleRate = config.sampleRateHz
         val channelMask = AudioFormat.CHANNEL_IN_STEREO
         val encoding = AudioFormat.ENCODING_PCM_16BIT
         val minBuf = AudioRecord.getMinBufferSize(sampleRate, channelMask, encoding).coerceAtLeast(4096)
 
-        val captureCfg = AudioPlaybackCaptureConfiguration.Builder(projection)
-            .addMatchingUsage(AudioAttributes.USAGE_MEDIA)
-            .addMatchingUsage(AudioAttributes.USAGE_GAME)
-            .addMatchingUsage(AudioAttributes.USAGE_UNKNOWN)
-            .build()
-
-        val audioFormat = AudioFormat.Builder()
-            .setEncoding(encoding)
-            .setSampleRate(sampleRate)
-            .setChannelMask(channelMask)
-            .build()
-
         val recorder = try {
-            AudioRecord.Builder()
-                .setAudioFormat(audioFormat)
-                .setBufferSizeInBytes(minBuf * 2)
-                .setAudioPlaybackCaptureConfig(captureCfg)
-                .build()
+            Api29PlaybackCapture.buildRecorder(projection, sampleRate, channelMask, encoding, minBuf)
         } catch (_: SecurityException) {
             onStatusChanged(AudioCaptureStatus.PERMISSION_MISSING)
             return
@@ -143,5 +138,32 @@ class AudioCapturePipeline(
         runCatching { record?.release() }
         record = null
         onStatusChanged(AudioCaptureStatus.IDLE)
+    }
+
+    @RequiresApi(Build.VERSION_CODES.Q)
+    private object Api29PlaybackCapture {
+        fun buildRecorder(
+            projection: MediaProjection,
+            sampleRate: Int,
+            channelMask: Int,
+            encoding: Int,
+            minBuf: Int,
+        ): AudioRecord {
+            val captureCfg = AudioPlaybackCaptureConfiguration.Builder(projection)
+                .addMatchingUsage(AudioAttributes.USAGE_MEDIA)
+                .addMatchingUsage(AudioAttributes.USAGE_GAME)
+                .addMatchingUsage(AudioAttributes.USAGE_UNKNOWN)
+                .build()
+            val audioFormat = AudioFormat.Builder()
+                .setEncoding(encoding)
+                .setSampleRate(sampleRate)
+                .setChannelMask(channelMask)
+                .build()
+            return AudioRecord.Builder()
+                .setAudioFormat(audioFormat)
+                .setBufferSizeInBytes(minBuf * 2)
+                .setAudioPlaybackCaptureConfig(captureCfg)
+                .build()
+        }
     }
 }

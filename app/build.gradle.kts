@@ -11,8 +11,8 @@ android {
         applicationId = "com.mirrorlink.clean"
         minSdk = 24
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0.0-clean"
+        versionCode = 2
+        versionName = "1.0.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
