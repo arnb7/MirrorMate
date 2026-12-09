@@ -69,6 +69,8 @@ class MirrorForegroundService : Service() {
     private val _telemetry = MutableStateFlow(MirrorTelemetry())
     val telemetry: StateFlow<MirrorTelemetry> = _telemetry.asStateFlow()
 
+    fun currentConfig(): MirrorConfig = config
+
     override fun onBind(intent: Intent?): IBinder = binder
 
     override fun onCreate() {

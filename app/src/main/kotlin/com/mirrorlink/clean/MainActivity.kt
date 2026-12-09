@@ -70,7 +70,9 @@ import com.mirrorlink.clean.transport.UsbAccessoryTransport
 import com.mirrorlink.clean.ui.DashboardScreen
 import com.mirrorlink.clean.ui.SettingsScreen
 import com.mirrorlink.clean.ui.theme.MirrorLinkExpressiveTheme
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 enum class TopDestination(val label: String, val icon: ImageVector) {
@@ -91,13 +93,21 @@ class MainActivity : ComponentActivity() {
     private var mirrorService: MirrorForegroundService? = null
     private var serviceBound = false
     private var pendingProjection: Pair<Int, Intent>? = null
+    private var telemetryJob: Job? = null
+    private var hasUserEditedConfig = false
 
     private val serviceConnection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
             val local = (binder as? MirrorForegroundService.LocalBinder)?.service() ?: return
             mirrorService = local
             serviceBound = true
-            lifecycleScope.launch {
+            telemetryJob?.cancel()
+            val snap = local.telemetry.value
+            telemetryFlow.value = snap
+            if (snap.isMirroring) {
+                mirrorConfigFlow.value = local.currentConfig()
+            }
+            telemetryJob = lifecycleScope.launch {
                 local.telemetry.collect { telemetryFlow.value = it }
             }
             pendingProjection?.let { (code, data) ->
@@ -107,6 +117,8 @@ class MainActivity : ComponentActivity() {
         }
 
         override fun onServiceDisconnected(name: ComponentName?) {
+            telemetryJob?.cancel()
+            telemetryJob = null
             mirrorService = null
             serviceBound = false
         }
@@ -152,6 +164,13 @@ class MainActivity : ComponentActivity() {
 
         handleAccessoryIntent(intent)
 
+        lifecycleScope.launch {
+            val saved = appContainer.settingsStore.settings.first()
+            if (!hasUserEditedConfig && mirrorService?.telemetry?.value?.isMirroring != true) {
+                mirrorConfigFlow.value = MirrorConfig.fromJson(saved.mirrorConfigJson)
+            }
+        }
+
         setContent {
             val settings by appContainer.settingsStore.settings.collectAsState(initial = AppSettings())
             val protocolSpec by appContainer.protocolSpec.collectAsState()
@@ -195,8 +214,12 @@ class MainActivity : ComponentActivity() {
                         }
                     },
                     onUpdateMirrorConfig = { next ->
+                        hasUserEditedConfig = true
                         mirrorConfigFlow.value = next
                         mirrorService?.applyLiveConfig(next)
+                        lifecycleScope.launch {
+                            appContainer.settingsStore.setMirrorConfigJson(next.toJson())
+                        }
                     },
                     onStartProjection = { code, data -> startMirrorService(code, data) },
                     onStopMirror = { mirrorService?.stopMirroring() },
@@ -208,12 +231,23 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        if (!serviceBound) {
+            runCatching {
+                bindService(Intent(this, MirrorForegroundService::class.java), serviceConnection, 0)
+            }
+        }
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         handleAccessoryIntent(intent)
     }
 
     override fun onDestroy() {
+        telemetryJob?.cancel()
+        telemetryJob = null
         runCatching { unregisterReceiver(usbReceiver) }
         if (serviceBound) {
             runCatching { unbindService(serviceConnection) }

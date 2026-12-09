@@ -36,6 +36,7 @@ data class AppSettings(
     val ossBaseUrl: String = "https://mirror-cn.oss-cn-shenzhen.aliyuncs.com",
     val customProtocolJson: String? = null,
     val snifferDecryptEnabled: Boolean = false,
+    val mirrorConfigJson: String? = null,
 )
 
 class SettingsStore(private val context: Context) {
@@ -55,6 +56,7 @@ class SettingsStore(private val context: Context) {
         val OSS_BASE_URL = stringPreferencesKey("oss_base_url")
         val CUSTOM_PROTOCOL_JSON = stringPreferencesKey("custom_protocol_json")
         val SNIFFER_DECRYPT = booleanPreferencesKey("sniffer_decrypt")
+        val MIRROR_CONFIG_JSON = stringPreferencesKey("mirror_config_json")
     }
 
     val settings: Flow<AppSettings> = context.settingsDataStore.data.map { prefs ->
@@ -76,6 +78,7 @@ class SettingsStore(private val context: Context) {
             ossBaseUrl = prefs[Keys.OSS_BASE_URL] ?: "https://mirror-cn.oss-cn-shenzhen.aliyuncs.com",
             customProtocolJson = prefs[Keys.CUSTOM_PROTOCOL_JSON],
             snifferDecryptEnabled = prefs[Keys.SNIFFER_DECRYPT] ?: false,
+            mirrorConfigJson = prefs[Keys.MIRROR_CONFIG_JSON],
         )
     }
 
@@ -98,6 +101,7 @@ class SettingsStore(private val context: Context) {
     suspend fun setCatalogBaseUrl(url: String) = update { it[Keys.CATALOG_BASE_URL] = url.trim().trimEnd('/') }
     suspend fun setOssBaseUrl(url: String) = update { it[Keys.OSS_BASE_URL] = url.trim().trimEnd('/') }
     suspend fun setSnifferDecryptEnabled(enabled: Boolean) = update { it[Keys.SNIFFER_DECRYPT] = enabled }
+    suspend fun setMirrorConfigJson(json: String) = update { it[Keys.MIRROR_CONFIG_JSON] = json }
 
     suspend fun setCustomProtocolJson(json: String?) = update { prefs ->
         if (json.isNullOrBlank()) prefs.remove(Keys.CUSTOM_PROTOCOL_JSON)

@@ -70,7 +70,60 @@ data class MirrorConfig(
     val audioRouteMode: AudioRouteMode = AudioRouteMode.AOA_INTERNAL,
     val avOffsetMs: Int = 0,
     val sampleRateHz: Int = 48_000,
-)
+) {
+    fun toJson(): String = org.json.JSONObject().apply {
+        put("resolutionPreset", resolutionPreset.name)
+        put("monitorAspect", monitorAspect.name)
+        put("aspectScaleMode", aspectScaleMode.name)
+        put("bitrateBps", bitrateBps)
+        put("fps", fps)
+        put("h264Profile", h264Profile.name)
+        put("qualityMode", qualityMode.name)
+        put("forceLandscape", forceLandscape)
+        put("rotationDegrees", rotationDegrees)
+        put("fullScreenMode", fullScreenMode)
+        put("audioRouteMode", audioRouteMode.name)
+        put("avOffsetMs", avOffsetMs)
+        put("sampleRateHz", sampleRateHz)
+    }.toString()
+
+    companion object {
+        fun fromJson(json: String?): MirrorConfig {
+            if (json.isNullOrBlank()) return MirrorConfig()
+            return runCatching {
+                val obj = org.json.JSONObject(json)
+                val def = MirrorConfig()
+                MirrorConfig(
+                    resolutionPreset = obj.optString("resolutionPreset")
+                        .let { runCatching { ResolutionPreset.valueOf(it) }.getOrNull() }
+                        ?: def.resolutionPreset,
+                    monitorAspect = obj.optString("monitorAspect")
+                        .let { runCatching { MonitorAspect.valueOf(it) }.getOrNull() }
+                        ?: def.monitorAspect,
+                    aspectScaleMode = obj.optString("aspectScaleMode")
+                        .let { runCatching { AspectScaleMode.valueOf(it) }.getOrNull() }
+                        ?: def.aspectScaleMode,
+                    bitrateBps = obj.optInt("bitrateBps", def.bitrateBps),
+                    fps = obj.optInt("fps", def.fps),
+                    h264Profile = obj.optString("h264Profile")
+                        .let { runCatching { H264ProfileOption.valueOf(it) }.getOrNull() }
+                        ?: def.h264Profile,
+                    qualityMode = obj.optString("qualityMode")
+                        .let { runCatching { MirrorQualityMode.valueOf(it) }.getOrNull() }
+                        ?: def.qualityMode,
+                    forceLandscape = obj.optBoolean("forceLandscape", def.forceLandscape),
+                    rotationDegrees = obj.optInt("rotationDegrees", def.rotationDegrees),
+                    fullScreenMode = obj.optBoolean("fullScreenMode", def.fullScreenMode),
+                    audioRouteMode = obj.optString("audioRouteMode")
+                        .let { runCatching { AudioRouteMode.valueOf(it) }.getOrNull() }
+                        ?: def.audioRouteMode,
+                    avOffsetMs = obj.optInt("avOffsetMs", def.avOffsetMs),
+                    sampleRateHz = obj.optInt("sampleRateHz", def.sampleRateHz),
+                )
+            }.getOrDefault(MirrorConfig())
+        }
+    }
+}
 
 data class MirrorTelemetry(
     val isMirroring: Boolean = false,
