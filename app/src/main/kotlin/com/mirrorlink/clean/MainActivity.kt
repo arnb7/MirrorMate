@@ -142,6 +142,7 @@ class MainActivity : ComponentActivity() {
                 }
                 UsbManager.ACTION_USB_ACCESSORY_DETACHED -> {
                     lifecycleScope.launch { appContainer.dongleSession.detach() }
+                    mirrorService?.stopMirroring(stopLinkService = true)
                 }
             }
         }
@@ -168,6 +169,27 @@ class MainActivity : ComponentActivity() {
             val saved = appContainer.settingsStore.settings.first()
             if (!hasUserEditedConfig && mirrorService?.telemetry?.value?.isMirroring != true) {
                 mirrorConfigFlow.value = MirrorConfig.fromJson(saved.mirrorConfigJson)
+            }
+        }
+
+        lifecycleScope.launch {
+            var promotedForCurrentLink = false
+            appContainer.dongleSession.snapshot.collect { snap ->
+                val isReadyAoa = snap.state == com.mirrorlink.clean.transport.ConnectionState.READY &&
+                    snap.transportKind == com.mirrorlink.clean.transport.TransportKind.AOA
+                if (isReadyAoa && !promotedForCurrentLink) {
+                    promotedForCurrentLink = true
+                    runCatching {
+                        val svcIntent = Intent(this@MainActivity, MirrorForegroundService::class.java)
+                            .setAction(MirrorForegroundService.ACTION_KEEP_LINK)
+                        androidx.core.content.ContextCompat.startForegroundService(this@MainActivity, svcIntent)
+                        if (!serviceBound) {
+                            bindService(svcIntent, serviceConnection, Context.BIND_AUTO_CREATE)
+                        }
+                    }
+                } else if (!isReadyAoa && (snap.state == com.mirrorlink.clean.transport.ConnectionState.WAIT_ATTACH || snap.state == com.mirrorlink.clean.transport.ConnectionState.ERROR)) {
+                    promotedForCurrentLink = false
+                }
             }
         }
 

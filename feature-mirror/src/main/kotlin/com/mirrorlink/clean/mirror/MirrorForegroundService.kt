@@ -91,10 +91,31 @@ class MirrorForegroundService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
-            ACTION_STOP -> stopMirroring()
+            ACTION_STOP -> stopMirroring(stopLinkService = true)
             ACTION_FORCE_IDR -> forceKeyframe()
+            ACTION_KEEP_LINK -> promoteConnectedLink()
         }
-        return START_NOT_STICKY
+        return START_STICKY
+    }
+
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        // Keep USB accessory link & foreground mirror alive when user swipes Recents card away
+        super.onTaskRemoved(rootIntent)
+    }
+
+    private fun promoteConnectedLink() {
+        acquireWakeLock()
+        if (_telemetry.value.isMirroring) return
+        val notif = buildNotification("USB link active — shielded from background kill")
+        if (Build.VERSION.SDK_INT >= 34) {
+            startForeground(
+                NOTIF_ID,
+                notif,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE,
+            )
+        } else {
+            startForeground(NOTIF_ID, notif)
+        }
     }
 
     fun startMirroring(
@@ -393,19 +414,25 @@ class MirrorForegroundService : Service() {
         }
     }
 
-    fun stopMirroring() {
+    fun stopMirroring(stopLinkService: Boolean = false) {
         tickerJob?.cancel()
         tickerJob = null
         encoderPipeline?.stop()
         audioPipeline?.stop()
         runCatching { projection?.stop() }
-        releaseWakeLock()
         encoderPipeline = null
         audioPipeline = null
         projection = null
         _telemetry.update { MirrorTelemetry() }
-        stopForeground(STOP_FOREGROUND_REMOVE)
-        stopSelf()
+        val stayAlive = !stopLinkService &&
+            sessionRef?.snapshot?.value?.state == com.mirrorlink.clean.transport.ConnectionState.READY
+        if (stayAlive) {
+            promoteConnectedLink()
+        } else {
+            releaseWakeLock()
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf()
+        }
     }
 
     private fun acquireWakeLock() {
@@ -426,7 +453,7 @@ class MirrorForegroundService : Service() {
 
     override fun onDestroy() {
         runCatching { unregisterReceiver(screenStateReceiver) }
-        stopMirroring()
+        stopMirroring(stopLinkService = true)
         serviceScope.cancel()
         super.onDestroy()
     }
@@ -462,9 +489,13 @@ class MirrorForegroundService : Service() {
             @Suppress("DEPRECATION")
             Notification.Builder(this)
         }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            builder.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
+        }
         return builder
             .setContentTitle("Mirror Mate Active")
             .setContentText(text)
+            .setCategory(Notification.CATEGORY_SERVICE)
             .setSmallIcon(android.R.drawable.ic_media_play)
             .addAction(Notification.Action.Builder(null, "Force IDR", idrIntent).build())
             .addAction(Notification.Action.Builder(null, "Stop", stopIntent).build())
@@ -477,5 +508,6 @@ class MirrorForegroundService : Service() {
         const val NOTIF_ID = 7001
         const val ACTION_STOP = "com.mirrorlink.clean.mirror.STOP"
         const val ACTION_FORCE_IDR = "com.mirrorlink.clean.mirror.FORCE_IDR"
+        const val ACTION_KEEP_LINK = "com.mirrorlink.clean.mirror.KEEP_LINK"
     }
 }

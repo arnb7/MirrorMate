@@ -350,6 +350,59 @@ fun SettingsScreen(
             }
         }
 
+        // Background Kill Protection (OriginOS / MIUI / Android Doze)
+        val pm = remember { context.getSystemService(android.content.Context.POWER_SERVICE) as android.os.PowerManager }
+        var isUnrestricted by remember { mutableStateOf(pm.isIgnoringBatteryOptimizations(context.packageName)) }
+        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+            Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Background & Battery Protection", style = MaterialTheme.typography.titleMediumEmphasized)
+                Text(
+                    text = if (isUnrestricted) {
+                        "Status: Unrestricted (ignoring system battery optimizations)"
+                    } else {
+                        "Status: Battery-restricted (OS may kill Mirror Mate in background)"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (isUnrestricted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    Button(
+                        onClick = {
+                            val reqIntent = android.content.Intent(
+                                android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                                android.net.Uri.parse("package:${context.packageName}"),
+                            )
+                            val started = runCatching { context.startActivity(reqIntent) }.isSuccess
+                            if (!started) {
+                                runCatching {
+                                    context.startActivity(
+                                        android.content.Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+                                    )
+                                }
+                            }
+                            isUnrestricted = pm.isIgnoringBatteryOptimizations(context.packageName)
+                        },
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text("Allow Unrestricted")
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            val details = android.content.Intent(
+                                android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                android.net.Uri.parse("package:${context.packageName}"),
+                            )
+                            runCatching { context.startActivity(details) }
+                            isUnrestricted = pm.isIgnoringBatteryOptimizations(context.packageName)
+                        },
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text("App Info / Autostart")
+                    }
+                }
+            }
+        }
+
         // Privacy Statement
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f))) {
             Row(modifier = Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
