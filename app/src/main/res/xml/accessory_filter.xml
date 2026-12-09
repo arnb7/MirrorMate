@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Observed live from LD36 (DM01 / am_8268L_ezwire-ios_mirawire) and Mirror-release-v1.1.15497.apk -->
+    <usb-accessory
+        manufacturer="onebit"
+        model="sagetech.onebit.onlymirror"
+        version="1.0" />
+    <!-- TODO_RE: fallback broader match for OEM variants that alter version/model string -->
+    <usb-accessory manufacturer="onebit" />
+</resources>

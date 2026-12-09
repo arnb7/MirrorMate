@@ -1,0 +1,107 @@
+{
+  "schemaVersion": 3,
+  "profileName": "MiraScreen LD36 / Actions AM8251 (am_8268L_ezwire-ios_mirawire)",
+  "accessory": {
+    "manufacturer": "onebit",
+    "model": "sagetech.onebit.onlymirror",
+    "version": "1.0",
+    "uri": "http://app2.mirror.sageres.com",
+    "status": "VERIFIED_LIVE_CAPTURE"
+  },
+  "framing": {
+    "headerSizeBytes": 16,
+    "endianness": "LITTLE_ENDIAN",
+    "totalLenFieldIncludesHeader": true,
+    "keepaliveHex": "00000000",
+    "keepaliveExpectedIntervalMs": 1000,
+    "keepaliveJitterWarnMs": 350,
+    "keepaliveTimeoutMs": 3500,
+    "status": "VERIFIED_LIBMIRROR_MESSAGE_SEND_LE",
+    "notes": "Verified in MIPS32 LE libmirror.so message_send (0xf5e0) & message_processer (0xfdf4): swl/swr & lwl/lwr store/load LE32 total_len at [0..3], LE32 FourCC at [4..7], LE32 ssid at [8..11], LE32 magic at [12..15]. Pre-sync AOA emits 4-byte 00000000 every ~1004ms."
+  },
+  "fourCcOpcodes": {
+    "LIVE": { "hex": "4C495645", "role": "keepalive_ping", "status": "VERIFIED_LIBMIRROR" },
+    "SYNC": { "hex": "53594E43", "role": "session_sync_handshake", "status": "VERIFIED_LIBMIRROR" },
+    "APP_": { "hex": "4150505F", "role": "app_control_and_devinfo", "status": "VERIFIED_LIBMIRROR" },
+    "CUST": { "hex": "43555354", "role": "custom_app_message", "status": "VERIFIED_LIBMIRROR" },
+    "FACT": { "hex": "46414354", "role": "factory_and_devinfo", "status": "VERIFIED_LIBMIRROR" },
+    "LOG_": { "hex": "4C4F475F", "role": "dongle_trans_log", "status": "VERIFIED_LIBMIRROR" },
+    "TCP_": { "hex": "5443505F", "role": "adb_tcp_forward_tunnel", "status": "VERIFIED_LIBMIRROR" },
+    "ADB_": { "hex": "4144425F", "role": "adb_control", "status": "VERIFIED_LIBMIRROR" },
+    "MIRR": { "hex": "4D495252", "role": "mirror_media_container_STAR_VDAT", "status": "VERIFIED_LIBMIRROR_0x012D98" },
+    "FILE": { "hex": "46494C45", "role": "file_and_ota_data", "status": "VERIFIED_LIBMIRROR" },
+    "STAR": { "hex": "53544152", "role": "inner_mirr_video_init_subtag", "status": "VERIFIED_LIBMIRROR_0x012DDC" },
+    "VDAT": { "hex": "56444154", "role": "inner_mirr_h264_frame_subtag", "status": "VERIFIED_LIBMIRROR_0x012DEC" }
+  },
+  "cipher": {
+    "algorithm": "NONE",
+    "keyHex": "",
+    "ivHex": "",
+    "applyToOpcodes": ["CUST", "FILE"],
+    "status": "TODO_RE",
+    "hypothesis": "libmirror.so embeds PolarSSL aes_crypt_cbc/ecb and arc4_crypt. SYNC, APP_, and MIRR are plaintext; CUST/FILE encryption key remains TODO_RE."
+  },
+  "handshake": {
+    "syncOpcode": "SYNC",
+    "syncSubtype": 0,
+    "syncPayloadHex": "030001000100000000",
+    "syncPayloadJsonTemplate": "",
+    "syncStatus": "VERIFIED_LIBMIRROR_0x00F938",
+    "syncHypothesis": "Verified in libmirror.so 0x00f938 + 0x0102ac: 25B SYNC packet with 9B body [protVer=0x0003 LE][sockVer=0x0001 LE][vid=0x0001 LE][pid=0x0000 LE][0x00]. Triggers dongle mirror_start() + try_send_sync_req() (APP_ type=1).",
+    "appSyncType": 1,
+    "appSyncPayloadHex": "03000000000001000000",
+    "devInfoOpcode": "APP_",
+    "devInfoSubtype": 36,
+    "devInfoPayloadTemplate": "",
+    "devInfoStatus": "VERIFIED_LIBMIRROR_0x01C714",
+    "devInfoHypothesis": "Verified in handle_dev_info_req (0x01c714) & handle_message (0x01cb88): APP_ inner type=36 (0x24) returns TLV tags 1=firm_ver, 5=vid_ver(LE16), 4=pid_ver(LE16), 2=deviceId(6B), 6=flags(4B).",
+    "factoryDevInfoOpcode": "FACT",
+    "factoryDevInfoSubtype": 1,
+    "factoryDevInfoPayloadTemplate": "{\"cmd\":\"fac_get_devinfo\"}"
+  },
+  "controls": {
+    "videoInitOpcode": "MIRR",
+    "videoInitSubFourCc": "STAR",
+    "videoInitSubtype": 0,
+    "videoInitTemplate": "",
+    "videoDataOpcode": "MIRR",
+    "videoDataSubFourCc": "VDAT",
+    "videoDataSubtype": 0,
+    "audioInitOpcode": "UAC_USB",
+    "audioInitSubtype": 0,
+    "audioInitTemplate": "",
+    "audioDataOpcode": "UAC_USB",
+    "audioDataSubtype": 0,
+    "controlOpcode": "APP_",
+    "resolutionIds": {
+      "720p60": 0,
+      "1080p60": 2,
+      "auto": 4
+    },
+    "templates": {
+      "setResolution": { "subtype": 14, "encoding": "U8", "body": "{resId}", "status": "VERIFIED_LIBMIRROR_0x01D024" },
+      "forceLandscape": { "subtype": 16, "encoding": "U8", "body": "{enabled}", "status": "VERIFIED_LIBMIRROR_0x01CBB4" },
+      "setMirrorMode": { "subtype": 42, "encoding": "U8_PAIR", "body": "{mode},{qua}", "status": "VERIFIED_LIBMIRROR_0x01D168" },
+      "setFullScreen": { "subtype": 44, "encoding": "U8", "body": "{enabled}", "status": "VERIFIED_LIBMIRROR_0x01C414" }
+    }
+  },
+  "ota": {
+    "otaOpcode": "FILE",
+    "verbs": {
+      "requestOta": "request-ota",
+      "requestOtaData": "request-ota-data",
+      "notifyStarted": "notify-ota-started",
+      "notifyProgress": "notify-ota-progress",
+      "notifyComplete": "notify-ota-complete"
+    },
+    "otaSubtypes": {
+      "requestOta": 1,
+      "requestOtaData": 2,
+      "notifyStarted": 3,
+      "notifyProgress": 4,
+      "notifyComplete": 5
+    },
+    "status": "TODO_RE",
+    "hypothesis": "Verb names verified in libusbsocket.so; exact FILE subtype numbers and JSON vs binary chunk offsets require live OTA capture."
+  }
+}

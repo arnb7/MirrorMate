@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Outer display bezel -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M30,33 L78,33 C80.2,33 82,34.8 82,37 L82,65 C82,67.2 80.2,69 78,69 L30,69 C27.8,69 26,67.2 26,65 L26,37 C26,34.8 27.8,33 30,33 Z"
+        android:strokeColor="#FFFFCC80"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="4.5" />
+
+    <!-- Inner screen glow -->
+    <path
+        android:fillColor="#33FFB74D"
+        android:pathData="M31,38 L77,38 L77,64 L31,64 Z" />
+
+    <!-- Cast / mirror signal arcs inside screen -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M36,59 C36,54.6 39.6,51 44,51"
+        android:strokeColor="#FFFFE0B2"
+        android:strokeLineCap="round"
+        android:strokeWidth="3.2" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M36,59 C36,50.7 42.7,44 51,44"
+        android:strokeColor="#FFFFB74D"
+        android:strokeLineCap="round"
+        android:strokeWidth="3.2" />
+    <path
+        android:fillColor="#FFFFE0B2"
+        android:pathData="M38,59m-2.6,0a2.6,2.6 0,1 1,5.2 0a2.6,2.6 0,1 1,-5.2 0" />
+
+    <!-- Play/Mirror triangle -->
+    <path
+        android:fillColor="#FFFFCC80"
+        android:pathData="M58,45 L70,51.5 L58,58 Z" />
+
+    <!-- Display stand / USB-C link stem -->
+    <path
+        android:fillColor="#FFFFB74D"
+        android:pathData="M49,69 L59,69 L59,75 L49,75 Z" />
+    <path
+        android:fillColor="#FFFFCC80"
+        android:pathData="M41,75 L67,75 C68.1,75 69,75.9 69,77 C69,78.1 68.1,79 67,79 L41,79 C39.9,79 39,78.1 39,77 C39,75.9 39.9,75 41,75 Z" />
+</vector>

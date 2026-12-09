@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!-- Global default: cleartext WAN traffic blocked; HTTPS required for svc2.onebitplay.com & AliyunOSS -->
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+
+    <!-- Local loopback (ADB forward tcp:55555) & RNDIS local dongle (192.168.119.1) -->
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">127.0.0.1</domain>
+        <domain includeSubdomains="false">localhost</domain>
+        <domain includeSubdomains="false">192.168.119.1</domain>
+    </domain-config>
+
+    <!-- Host-specific cleartext allowance for legacy dongle URI; gated in OtaHttpClient by allowCleartextSageres -->
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">app2.mirror.sageres.com</domain>
+    </domain-config>
+</network-security-config>

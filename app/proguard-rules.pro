@@ -1,0 +1,4 @@
+-keep class com.mirrorlink.clean.protocol.** { *; }
+-keep class com.mirrorlink.clean.data.db.** { *; }
+-dontwarn okhttp3.**
+-dontwarn okio.**
