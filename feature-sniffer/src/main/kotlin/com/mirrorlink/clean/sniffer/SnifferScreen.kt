@@ -206,6 +206,30 @@ private fun LiveFramesTab(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
+            if (uiState.frames.isEmpty() && uiState.totalCapturedCount > 0) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                ) {
+                    Text(
+                        text = "All ${uiState.totalCapturedCount} frames hidden by active filters.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f),
+                    )
+                    OutlinedButton(onClick = {
+                        snifferEngine.setHidePings(false)
+                        snifferEngine.setFilterDirection(null)
+                        snifferEngine.setFilterVerb("")
+                        snifferEngine.setSearchQuery("")
+                        snifferEngine.setBookmarkedOnly(false)
+                    }) {
+                        Text("Show All")
+                    }
+                }
+            }
+
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 verticalArrangement = Arrangement.spacedBy(6.dp),

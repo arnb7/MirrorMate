@@ -325,7 +325,7 @@ private fun MorphingConnectionHeroCard(
                     )
                     Text(
                         text = snapshot.deviceInfo?.let {
-                            "AM8251 • vid_ver=${it.vidVer} pid_ver=${it.pidVer} • fw=${it.firmwareVersion}"
+                            "AM8251 • vid=${it.vidVer} pid=${it.pidVer} • fw=${it.firmwareVersion}\nid=${it.deviceId} • vendor=${it.otaVendor}"
                         } ?: "Transport: ${snapshot.transportKind?.label ?: preferredTransport}",
                         style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,

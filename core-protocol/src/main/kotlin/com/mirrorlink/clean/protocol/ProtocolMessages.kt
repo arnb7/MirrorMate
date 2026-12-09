@@ -124,7 +124,7 @@ class ProtocolMessageFactory(private val spec: ProtocolSpec) {
      */
     fun buildAppPacket(typeId: Int, isRsp: Boolean, innerPayload: ByteArray = ByteArray(0)): ByteArray {
         val innerLen = innerPayload.size + 2
-        val body = ByteBuffer.allocate(6 + innerPayload.size).order(codec.byteOrder).apply {
+        val body = ByteBuffer.allocate(6 + innerPayload.size).order(ByteOrder.BIG_ENDIAN).apply {
             putInt(innerLen)
             put((innerPayload.size and 0xFF).toByte())
             val flagsType = ((if (isRsp) 1 else 0) shl 7) or (typeId and 0x7F)
@@ -400,14 +400,15 @@ class ProtocolMessageFactory(private val spec: ProtocolSpec) {
     }
 
     private fun interpretAppFrame(rawBytes: ByteArray, payload: ByteArray, utf8Fallback: String?): ProtocolMessage {
-        // Check 6-byte handle_app_message header: [LE32 innerLen][u8 payloadLen][u8 flagsType]
+        // Check 6-byte handle_app_message header: [BE32 innerLen][u8 payloadLen][u8 flagsType]
         if (payload.size >= 6) {
-            val innerLen = ByteBuffer.wrap(payload, 0, 4).order(codec.byteOrder).int
+            val innerLenBe = ByteBuffer.wrap(payload, 0, 4).order(ByteOrder.BIG_ENDIAN).int
+            val innerLenLe = ByteBuffer.wrap(payload, 0, 4).order(ByteOrder.LITTLE_ENDIAN).int
             val pLen = payload[4].toInt() and 0xFF
             val flagsType = payload[5].toInt() and 0xFF
             val isRsp = (flagsType and 0x80) != 0
             val typeId = flagsType and 0x7F
-            if (innerLen == pLen + 2 && payload.size >= 6 + pLen) {
+            if ((innerLenBe == pLen + 2 || innerLenLe == pLen + 2) && payload.size >= 6 + pLen) {
                 val inner = payload.copyOfRange(6, 6 + pLen)
                 if (typeId == spec.handshake.appSyncType) {
                     return ProtocolMessage.AppSyncPacket(isRsp = isRsp, payloadHex = HexUtils.encodeHex(inner))

@@ -236,7 +236,7 @@ class SnifferEngine(private val session: DongleSession) {
             runCatching {
                 val records = synchronized(lock) { ring.toList() }
                 val ts = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
-                val writtenUris = mutableListOf<Uri>()
+                val writtenLabels = mutableListOf<String>()
                 var partIndex = 0
                 var currentBytes = 0L
                 var currentStream: OutputStream? = null
@@ -246,19 +246,27 @@ class SnifferEngine(private val session: DongleSession) {
                     val name = "ld36_capture_${ts}_part${partIndex.toString().padStart(3, '0')}.${format.ext}"
                     partIndex++
                     currentBytes = 0L
-                    val values = ContentValues().apply {
-                        put(MediaStore.Downloads.DISPLAY_NAME, name)
-                        put(MediaStore.Downloads.MIME_TYPE, format.mime)
-                        put(
-                            MediaStore.Downloads.RELATIVE_PATH,
-                            "${Environment.DIRECTORY_DOWNLOADS}/MirrorLinkClean/sniffer",
-                        )
+                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+                        val values = ContentValues().apply {
+                            put(MediaStore.Downloads.DISPLAY_NAME, name)
+                            put(MediaStore.Downloads.MIME_TYPE, format.mime)
+                            put(
+                                MediaStore.Downloads.RELATIVE_PATH,
+                                "${Environment.DIRECTORY_DOWNLOADS}/MirrorMate/sniffer",
+                            )
+                        }
+                        val uri = context.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                            ?: error("Failed to create MediaStore entry for $name")
+                        writtenLabels += uri.toString()
+                        return context.contentResolver.openOutputStream(uri)
+                            ?: error("Failed to open OutputStream for $uri")
+                    } else {
+                        val baseDir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: context.filesDir
+                        val outDir = java.io.File(baseDir, "sniffer").apply { mkdirs() }
+                        val outFile = java.io.File(outDir, name)
+                        writtenLabels += outFile.absolutePath
+                        return java.io.FileOutputStream(outFile)
                     }
-                    val uri = context.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
-                        ?: error("Failed to create MediaStore entry for $name")
-                    writtenUris += uri
-                    return context.contentResolver.openOutputStream(uri)
-                        ?: error("Failed to open OutputStream for $uri")
                 }
 
                 currentStream = openNextPart()
@@ -277,9 +285,9 @@ class SnifferEngine(private val session: DongleSession) {
                 }
 
                 _state.update {
-                    it.copy(lastExportNote = "Exported ${records.size} frames across ${writtenUris.size} file(s) (5 MB rotation)")
+                    it.copy(lastExportNote = "Exported ${records.size} frames across ${writtenLabels.size} file(s): ${writtenLabels.firstOrNull() ?: ""}")
                 }
-                writtenUris
+                emptyList<Uri>()
             }.onFailure { err ->
                 _state.update { it.copy(lastExportNote = "Export failed: ${err.message}") }
             }
