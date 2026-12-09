@@ -432,13 +432,15 @@ class MirrorForegroundService : Service() {
     }
 
     private fun ensureChannel() {
-        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        val ch = NotificationChannel(
-            CHANNEL_ID,
-            "Mirror Mate Casting",
-            NotificationManager.IMPORTANCE_LOW,
-        )
-        nm.createNotificationChannel(ch)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            val ch = NotificationChannel(
+                CHANNEL_ID,
+                "Mirror Mate Casting",
+                NotificationManager.IMPORTANCE_LOW,
+            )
+            nm.createNotificationChannel(ch)
+        }
     }
 
     private fun buildNotification(text: String): Notification {
@@ -454,7 +456,13 @@ class MirrorForegroundService : Service() {
             Intent(this, MirrorForegroundService::class.java).setAction(ACTION_FORCE_IDR),
             PendingIntent.FLAG_IMMUTABLE,
         )
-        return Notification.Builder(this, CHANNEL_ID)
+        val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            Notification.Builder(this, CHANNEL_ID)
+        } else {
+            @Suppress("DEPRECATION")
+            Notification.Builder(this)
+        }
+        return builder
             .setContentTitle("Mirror Mate Active")
             .setContentText(text)
             .setSmallIcon(android.R.drawable.ic_media_play)

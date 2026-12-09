@@ -315,7 +315,7 @@ class MainActivity : ComponentActivity() {
 
     private fun startMirrorService(resultCode: Int, data: Intent) {
         val svcIntent = Intent(this, MirrorForegroundService::class.java)
-        startForegroundService(svcIntent)
+        androidx.core.content.ContextCompat.startForegroundService(this, svcIntent)
         val bound = mirrorService
         if (bound != null && serviceBound) {
             bound.startMirroring(appContainer.dongleSession, resultCode, data, mirrorConfigFlow.value)
