@@ -129,7 +129,7 @@ class MainActivity : ComponentActivity() {
             when (intent.action) {
                 ACTION_USB_PERM -> {
                     val granted = intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false)
-                    val acc = intent.getParcelableExtra(UsbManager.EXTRA_ACCESSORY, UsbAccessory::class.java)
+                    val acc = intent.usbAccessoryExtra()
                     if (granted && acc != null) {
                         attachAccessory(acc)
                     } else {
@@ -137,7 +137,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 UsbManager.ACTION_USB_ACCESSORY_ATTACHED -> {
-                    val acc = intent.getParcelableExtra(UsbManager.EXTRA_ACCESSORY, UsbAccessory::class.java)
+                    val acc = intent.usbAccessoryExtra()
                     if (acc != null) requestAndAttachAccessory(acc)
                 }
                 UsbManager.ACTION_USB_ACCESSORY_DETACHED -> {
@@ -257,9 +257,18 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleAccessoryIntent(intent: Intent?) {
-        val acc = intent?.getParcelableExtra(UsbManager.EXTRA_ACCESSORY, UsbAccessory::class.java)
+        val acc = intent?.usbAccessoryExtra()
         if (acc != null) {
             requestAndAttachAccessory(acc)
+        }
+    }
+
+    private fun Intent.usbAccessoryExtra(): UsbAccessory? {
+        return if (Build.VERSION.SDK_INT >= 33) {
+            getParcelableExtra(UsbManager.EXTRA_ACCESSORY, UsbAccessory::class.java)
+        } else {
+            @Suppress("DEPRECATION")
+            getParcelableExtra(UsbManager.EXTRA_ACCESSORY)
         }
     }
 
