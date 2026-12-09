@@ -15,7 +15,7 @@ class AppSmokeTest {
 
     @Test
     fun dashboardAndNavigationSuiteRender() {
-        composeRule.onNodeWithText("MirrorLink Clean").assertIsDisplayed()
+        composeRule.onNodeWithText("Mirror Mate").assertIsDisplayed()
         composeRule.onNodeWithText("Dashboard").assertIsDisplayed()
         composeRule.onNodeWithText("Mirror").assertIsDisplayed()
         composeRule.onNodeWithText("Firmware").assertIsDisplayed()

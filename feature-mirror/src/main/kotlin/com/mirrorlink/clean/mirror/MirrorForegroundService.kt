@@ -433,7 +433,7 @@ class MirrorForegroundService : Service() {
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val ch = NotificationChannel(
             CHANNEL_ID,
-            "MirrorLink Casting",
+            "Mirror Mate Casting",
             NotificationManager.IMPORTANCE_LOW,
         )
         nm.createNotificationChannel(ch)
@@ -453,7 +453,7 @@ class MirrorForegroundService : Service() {
             PendingIntent.FLAG_IMMUTABLE,
         )
         return Notification.Builder(this, CHANNEL_ID)
-            .setContentTitle("MirrorLink Clean Active")
+            .setContentTitle("Mirror Mate Active")
             .setContentText(text)
             .setSmallIcon(android.R.drawable.ic_media_play)
             .addAction(Notification.Action.Builder(null, "Force IDR", idrIntent).build())

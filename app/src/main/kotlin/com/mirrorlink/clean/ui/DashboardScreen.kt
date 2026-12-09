@@ -89,7 +89,7 @@ fun DashboardScreen(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             MediumFlexibleTopAppBar(
-                title = { Text("MirrorLink Clean", style = MaterialTheme.typography.headlineMediumEmphasized) },
+                title = { Text("Mirror Mate", style = MaterialTheme.typography.headlineMediumEmphasized) },
                 subtitle = {
                     Text(
                         text = "AM8251 / LD36 • ${snapshot.transportKind?.label ?: settings.preferredTransport}",
