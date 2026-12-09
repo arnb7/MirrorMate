@@ -200,6 +200,15 @@ private fun LiveFramesTab(
                 )
             }
 
+            if (uiState.decryptViewEnabled) {
+                Text(
+                    text = "AES/ARC4 View enabled (decrypts CUST/FILE frames if cipher keyHex is set in Settings -> Protocol Spec; SYNC/APP_/MIRR are plaintext)",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.tertiary,
+                    modifier = Modifier.padding(bottom = 4.dp),
+                )
+            }
+
             Text(
                 text = "Showing ${uiState.frames.size} (Total captured: ${uiState.totalCapturedCount} / 50k ring)",
                 style = MaterialTheme.typography.labelSmall,

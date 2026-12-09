@@ -54,6 +54,7 @@ data class SessionSnapshot(
     val deviceInfo: DeviceInfo? = null,
     val keepalive: KeepaliveMetrics = KeepaliveMetrics(),
     val lastError: String? = null,
+    val devInfoStatusNote: String? = null,
     val lastWriteLatencyMs: Long = 0L,
     val droppedVideoFrames: Long = 0L,
 )
@@ -379,7 +380,15 @@ class DongleSession(
                         state = ConnectionState.READY,
                         deviceInfo = msg.info,
                         lastError = null,
+                        devInfoStatusNote = "DEV_INFO RX: fw=${msg.info.firmwareVersion} vid=${msg.info.vidVer} pid=${msg.info.pidVer} id=${msg.info.deviceId}",
                     )
+                }
+            }
+            is ProtocolMessage.AppControlMessage -> {
+                if (msg.typeId == protocolSpec.handshake.devInfoSubtype || fourCc == protocolSpec.handshake.factoryDevInfoOpcode) {
+                    _snapshot.update {
+                        it.copy(devInfoStatusNote = "${fourCc ?: "APP_"}[${msg.typeId}] RX: ${msg.text.take(120)}")
+                    }
                 }
             }
             is ProtocolMessage.DongleLogMessage -> {
@@ -558,11 +567,25 @@ class DongleSession(
     fun queryDeviceInfo(factoryCmd: Boolean = false): Result<Unit> {
         val currentState = _snapshot.value.state
         if (currentState != ConnectionState.READY) {
+            _snapshot.update {
+                it.copy(devInfoStatusNote = "DevInfo blocked: link state is $currentState (wait for READY)")
+            }
             return Result.failure(
                 IllegalStateException("Blocked dev_info_req before SYNC ACK (state=$currentState)")
             )
         }
-        return if (queryDeviceInfoInternal(factoryCmd = factoryCmd, forceBypassPreSync = false)) {
+        val sentApp = queryDeviceInfoInternal(factoryCmd = factoryCmd, forceBypassPreSync = false)
+        val sentFact = if (!factoryCmd) queryDeviceInfoInternal(factoryCmd = true, forceBypassPreSync = false) else false
+        _snapshot.update {
+            it.copy(
+                devInfoStatusNote = if (sentApp || sentFact) {
+                    "DevInfo query queued (APP_[${protocolSpec.handshake.devInfoSubtype}]=$sentApp, FACT=$sentFact)..."
+                } else {
+                    "DevInfo TX failed (queue full or transport closed)"
+                }
+            )
+        }
+        return if (sentApp || sentFact) {
             Result.success(Unit)
         } else {
             Result.failure(IllegalStateException("TX queue full or transport closed"))

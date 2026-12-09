@@ -340,6 +340,13 @@ private fun MorphingConnectionHeroCard(
                     color = MaterialTheme.colorScheme.error,
                 )
             }
+            if (snapshot.devInfoStatusNote != null) {
+                Text(
+                    text = snapshot.devInfoStatusNote!!,
+                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (snapshot.state == ConnectionState.WAIT_ATTACH || snapshot.state == ConnectionState.ERROR) {

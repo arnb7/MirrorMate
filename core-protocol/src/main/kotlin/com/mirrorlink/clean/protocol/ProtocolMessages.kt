@@ -415,6 +415,7 @@ class ProtocolMessageFactory(private val spec: ProtocolSpec) {
                 }
                 if (typeId == spec.handshake.devInfoSubtype) {
                     val tlvInfo = parseDevInfoTlv(inner, HexUtils.encodeHex(rawBytes))
+                        ?: inner.toUtf8IfText()?.let { parseDeviceInfoText(it, HexUtils.encodeHex(rawBytes)) }
                     if (tlvInfo != null) return ProtocolMessage.DevInfoMessage(tlvInfo)
                 }
                 val innerText = inner.toUtf8IfText() ?: HexUtils.encodeHex(inner)
@@ -456,13 +457,15 @@ class ProtocolMessageFactory(private val spec: ProtocolSpec) {
                     2 -> macOrId = HexUtils.encodeHex(slice, separator = "")
                 }
             }
-            if (vid == null || pid == null) return null
+            if (firmVer == null && vid == null && pid == null && macOrId == null) return null
+            val resolvedVid = vid ?: 0
+            val resolvedPid = pid ?: 0
             return DeviceInfo(
-                vidVer = vid,
-                pidVer = pid,
+                vidVer = resolvedVid,
+                pidVer = resolvedPid,
                 firmwareVersion = firmVer?.ifBlank { "unknown" } ?: "unknown",
                 otaVendor = "onebit",
-                deviceId = macOrId ?: "AM8251_${vid}_$pid",
+                deviceId = macOrId ?: "AM8251_${resolvedVid}_$resolvedPid",
                 appModel = "sagetech.onebit.onlymirror",
                 rawHex = rawHex,
             )
