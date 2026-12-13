@@ -32,6 +32,7 @@ import androidx.compose.material.icons.rounded.Cast
 import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.ScreenRotation
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Usb
@@ -479,6 +480,21 @@ fun MirrorScreen(
                         Spacer(Modifier.width(6.dp))
                         Text("Full-Screen")
                     }
+                }
+
+                FilledTonalToggleButton(
+                    checked = config.caffeineKeepAwake || telemetry.caffeineActive,
+                    onCheckedChange = { onConfigChange(config.copy(caffeineKeepAwake = it)) },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Icon(Icons.Rounded.LightMode, null, Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        if (config.caffeineKeepAwake || telemetry.caffeineActive)
+                            "Caffeine: Screen Stay-Awake ON"
+                        else
+                            "Caffeine: Keep Screen Awake"
+                    )
                 }
 
                 Text("Rotation Override", style = MaterialTheme.typography.labelMedium)

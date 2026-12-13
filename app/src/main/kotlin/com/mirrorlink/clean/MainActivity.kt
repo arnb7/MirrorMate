@@ -237,8 +237,22 @@ class MainActivity : ComponentActivity() {
                     },
                     onUpdateMirrorConfig = { next ->
                         hasUserEditedConfig = true
+                        val prevCaffeine = mirrorConfigFlow.value.caffeineKeepAwake
                         mirrorConfigFlow.value = next
                         mirrorService?.applyLiveConfig(next)
+                        if (prevCaffeine != next.caffeineKeepAwake) {
+                            runCatching {
+                                val cIntent = Intent(this@MainActivity, MirrorForegroundService::class.java)
+                                    .setAction(MirrorForegroundService.ACTION_SET_CAFFEINE)
+                                    .putExtra(MirrorForegroundService.EXTRA_CAFFEINE_ENABLED, next.caffeineKeepAwake)
+                                androidx.core.content.ContextCompat.startForegroundService(this@MainActivity, cIntent)
+                            }
+                        }
+                        if (next.caffeineKeepAwake || telemetry.caffeineActive) {
+                            window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                        } else {
+                            window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                        }
                         lifecycleScope.launch {
                             appContainer.settingsStore.setMirrorConfigJson(next.toJson())
                         }

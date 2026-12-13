@@ -51,6 +51,7 @@ class MirrorForegroundService : Service() {
     private var baseCodecNote = "Ready"
     private var tickerJob: kotlinx.coroutines.Job? = null
     private var wakeLock: PowerManager.WakeLock? = null
+    private var caffeineWakeLock: PowerManager.WakeLock? = null
 
     private val screenStateReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -94,6 +95,11 @@ class MirrorForegroundService : Service() {
             ACTION_STOP -> stopMirroring(stopLinkService = true)
             ACTION_FORCE_IDR -> forceKeyframe()
             ACTION_KEEP_LINK -> promoteConnectedLink()
+            ACTION_TOGGLE_CAFFEINE -> setCaffeineActive(!caffeineFlow.value, fromTileOrCommand = true)
+            ACTION_SET_CAFFEINE -> {
+                val en = intent.getBooleanExtra(EXTRA_CAFFEINE_ENABLED, false)
+                setCaffeineActive(en, fromTileOrCommand = true)
+            }
         }
         return START_STICKY
     }
@@ -106,7 +112,10 @@ class MirrorForegroundService : Service() {
     private fun promoteConnectedLink() {
         acquireWakeLock()
         if (_telemetry.value.isMirroring) return
-        val notif = buildNotification("USB link active — shielded from background kill")
+        val notif = buildNotification(
+            if (caffeineFlow.value) "USB link active • Caffeine Stay-Awake ON"
+            else "USB link active — shielded from background kill"
+        )
         if (Build.VERSION.SDK_INT >= 34) {
             startForeground(
                 NOTIF_ID,
@@ -132,6 +141,7 @@ class MirrorForegroundService : Service() {
 
         sessionRef = session
         config = initialConfig
+        setCaffeineActive(initialConfig.caffeineKeepAwake, fromTileOrCommand = false)
         frameCounter = 0L
         byteCounter = 0L
         txSentTotal = 0L
@@ -257,6 +267,9 @@ class MirrorForegroundService : Service() {
     fun applyLiveConfig(newConfig: MirrorConfig) {
         val prev = config
         config = newConfig
+        if (prev.caffeineKeepAwake != newConfig.caffeineKeepAwake) {
+            setCaffeineActive(newConfig.caffeineKeepAwake, fromTileOrCommand = false)
+        }
         val session = sessionRef
         if (session != null) {
             sendChangedControlTunables(session, prev, newConfig)
@@ -423,15 +436,79 @@ class MirrorForegroundService : Service() {
         encoderPipeline = null
         audioPipeline = null
         projection = null
-        _telemetry.update { MirrorTelemetry() }
-        val stayAlive = !stopLinkService &&
+        if (stopLinkService) {
+            setCaffeineActive(false, fromTileOrCommand = false)
+        }
+        val keepCaffeine = !stopLinkService && caffeineFlow.value
+        _telemetry.update { MirrorTelemetry(caffeineActive = keepCaffeine) }
+        val linkReady = !stopLinkService &&
             sessionRef?.snapshot?.value?.state == com.mirrorlink.clean.transport.ConnectionState.READY
-        if (stayAlive) {
+        if (linkReady) {
             promoteConnectedLink()
+        } else if (keepCaffeine) {
+            promoteCaffeineOnly()
         } else {
             releaseWakeLock()
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
+        }
+    }
+
+    private fun promoteCaffeineOnly() {
+        val notif = buildNotification("Caffeine Stay-Awake ON — screen won't lock")
+        if (Build.VERSION.SDK_INT >= 34) {
+            startForeground(
+                NOTIF_ID,
+                notif,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE,
+            )
+        } else {
+            startForeground(NOTIF_ID, notif)
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun setCaffeineActive(enabled: Boolean, fromTileOrCommand: Boolean) {
+        if (enabled) {
+            if (caffeineWakeLock?.isHeld != true) {
+                val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+                caffeineWakeLock = pm.newWakeLock(
+                    PowerManager.SCREEN_DIM_WAKE_LOCK or PowerManager.ON_AFTER_RELEASE,
+                    "MirrorMate::CaffeineWakeLock",
+                ).apply {
+                    setReferenceCounted(false)
+                    acquire(12 * 60 * 60 * 1000L) // 12h max safety timeout
+                }
+            }
+            caffeineFlow.value = true
+            _telemetry.update { it.copy(caffeineActive = true) }
+            if (fromTileOrCommand && !_telemetry.value.isMirroring) {
+                val linkReady = sessionRef?.snapshot?.value?.state == com.mirrorlink.clean.transport.ConnectionState.READY
+                if (linkReady) promoteConnectedLink() else promoteCaffeineOnly()
+            }
+        } else {
+            runCatching {
+                if (caffeineWakeLock?.isHeld == true) caffeineWakeLock?.release()
+            }
+            caffeineWakeLock = null
+            caffeineFlow.value = false
+            _telemetry.update { it.copy(caffeineActive = false) }
+            if (fromTileOrCommand && !_telemetry.value.isMirroring) {
+                val linkReady = sessionRef?.snapshot?.value?.state == com.mirrorlink.clean.transport.ConnectionState.READY
+                if (!linkReady) {
+                    releaseWakeLock()
+                    stopForeground(STOP_FOREGROUND_REMOVE)
+                    stopSelf()
+                } else {
+                    promoteConnectedLink()
+                }
+            }
+        }
+        runCatching {
+            android.service.quicksettings.TileService.requestListeningState(
+                this,
+                android.content.ComponentName(this, CaffeineTileService::class.java),
+            )
         }
     }
 
@@ -453,6 +530,7 @@ class MirrorForegroundService : Service() {
 
     override fun onDestroy() {
         runCatching { unregisterReceiver(screenStateReceiver) }
+        setCaffeineActive(false, fromTileOrCommand = false)
         stopMirroring(stopLinkService = true)
         serviceScope.cancel()
         super.onDestroy()
@@ -509,5 +587,10 @@ class MirrorForegroundService : Service() {
         const val ACTION_STOP = "com.mirrorlink.clean.mirror.STOP"
         const val ACTION_FORCE_IDR = "com.mirrorlink.clean.mirror.FORCE_IDR"
         const val ACTION_KEEP_LINK = "com.mirrorlink.clean.mirror.KEEP_LINK"
+        const val ACTION_TOGGLE_CAFFEINE = "com.mirrorlink.clean.mirror.TOGGLE_CAFFEINE"
+        const val ACTION_SET_CAFFEINE = "com.mirrorlink.clean.mirror.SET_CAFFEINE"
+        const val EXTRA_CAFFEINE_ENABLED = "caffeine_enabled"
+
+        val caffeineFlow = MutableStateFlow(false)
     }
 }

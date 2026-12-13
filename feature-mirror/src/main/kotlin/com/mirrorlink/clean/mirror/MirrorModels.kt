@@ -70,6 +70,7 @@ data class MirrorConfig(
     val audioRouteMode: AudioRouteMode = AudioRouteMode.AOA_INTERNAL,
     val avOffsetMs: Int = 0,
     val sampleRateHz: Int = 48_000,
+    val caffeineKeepAwake: Boolean = false,
 ) {
     fun toJson(): String = org.json.JSONObject().apply {
         put("resolutionPreset", resolutionPreset.name)
@@ -85,6 +86,7 @@ data class MirrorConfig(
         put("audioRouteMode", audioRouteMode.name)
         put("avOffsetMs", avOffsetMs)
         put("sampleRateHz", sampleRateHz)
+        put("caffeineKeepAwake", caffeineKeepAwake)
     }.toString()
 
     companion object {
@@ -119,6 +121,7 @@ data class MirrorConfig(
                         ?: def.audioRouteMode,
                     avOffsetMs = obj.optInt("avOffsetMs", def.avOffsetMs),
                     sampleRateHz = obj.optInt("sampleRateHz", def.sampleRateHz),
+                    caffeineKeepAwake = obj.optBoolean("caffeineKeepAwake", def.caffeineKeepAwake),
                 )
             }.getOrDefault(MirrorConfig())
         }
@@ -138,4 +141,5 @@ data class MirrorTelemetry(
     val audioStatus: AudioCaptureStatus = AudioCaptureStatus.IDLE,
     val uacHardwareDetected: Boolean = false,
     val lastCodecNote: String = "Ready",
+    val caffeineActive: Boolean = false,
 )
