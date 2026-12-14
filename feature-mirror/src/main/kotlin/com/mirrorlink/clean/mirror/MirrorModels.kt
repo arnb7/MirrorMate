@@ -70,7 +70,7 @@ data class MirrorConfig(
     val audioRouteMode: AudioRouteMode = AudioRouteMode.AOA_INTERNAL,
     val avOffsetMs: Int = 0,
     val sampleRateHz: Int = 48_000,
-    val caffeineKeepAwake: Boolean = false,
+    val caffeineKeepAwake: Boolean = true,
 ) {
     fun toJson(): String = org.json.JSONObject().apply {
         put("resolutionPreset", resolutionPreset.name)

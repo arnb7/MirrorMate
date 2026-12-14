@@ -168,7 +168,11 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             val saved = appContainer.settingsStore.settings.first()
             if (!hasUserEditedConfig && mirrorService?.telemetry?.value?.isMirroring != true) {
-                mirrorConfigFlow.value = MirrorConfig.fromJson(saved.mirrorConfigJson)
+                val loaded = MirrorConfig.fromJson(saved.mirrorConfigJson)
+                mirrorConfigFlow.value = loaded
+                if (loaded.caffeineKeepAwake) {
+                    applyCaffeineToService(true)
+                }
             }
         }
 
@@ -203,10 +207,19 @@ class MainActivity : ComponentActivity() {
             val probeMacros by appContainer.repositories.probeMacros.collectAsState()
             val mirrorConfig by mirrorConfigFlow.collectAsState()
             val telemetry by telemetryFlow.collectAsState()
+            val caffeineServiceActive by MirrorForegroundService.caffeineFlow.collectAsState()
             val snifferState by appContainer.snifferEngine.state.collectAsState()
             val shellState by appContainer.shellClient.state.collectAsState()
             val catalogState by catalogStateFlow.collectAsState()
             val otaPushState by appContainer.localOtaPusher.state.collectAsState()
+
+            androidx.compose.runtime.LaunchedEffect(mirrorConfig.caffeineKeepAwake, telemetry.caffeineActive, caffeineServiceActive) {
+                if (mirrorConfig.caffeineKeepAwake || telemetry.caffeineActive || caffeineServiceActive) {
+                    window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                } else {
+                    window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                }
+            }
 
             MirrorLinkExpressiveTheme(
                 themeMode = settings.themeMode,
@@ -241,17 +254,7 @@ class MainActivity : ComponentActivity() {
                         mirrorConfigFlow.value = next
                         mirrorService?.applyLiveConfig(next)
                         if (prevCaffeine != next.caffeineKeepAwake) {
-                            runCatching {
-                                val cIntent = Intent(this@MainActivity, MirrorForegroundService::class.java)
-                                    .setAction(MirrorForegroundService.ACTION_SET_CAFFEINE)
-                                    .putExtra(MirrorForegroundService.EXTRA_CAFFEINE_ENABLED, next.caffeineKeepAwake)
-                                androidx.core.content.ContextCompat.startForegroundService(this@MainActivity, cIntent)
-                            }
-                        }
-                        if (next.caffeineKeepAwake || telemetry.caffeineActive) {
-                            window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-                        } else {
-                            window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                            applyCaffeineToService(next.caffeineKeepAwake)
                         }
                         lifecycleScope.launch {
                             appContainer.settingsStore.setMirrorConfigJson(next.toJson())
@@ -264,6 +267,20 @@ class MainActivity : ComponentActivity() {
                     onDownloadEntry = { entry -> enqueueFirmwareDownload(settings, entry) },
                 )
             }
+        }
+    }
+
+    private fun applyCaffeineToService(enabled: Boolean) {
+        if (enabled) {
+            window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        } else {
+            window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+        runCatching {
+            val cIntent = Intent(this@MainActivity, MirrorForegroundService::class.java)
+                .setAction(MirrorForegroundService.ACTION_SET_CAFFEINE)
+                .putExtra(MirrorForegroundService.EXTRA_CAFFEINE_ENABLED, enabled)
+            androidx.core.content.ContextCompat.startForegroundService(this@MainActivity, cIntent)
         }
     }
 
